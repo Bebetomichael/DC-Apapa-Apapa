@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C APAPA Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, addDoc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Expose Firebase functions to the global window object for use in the main script block
+        window.firebase = {
+            initializeApp,
+            getAuth,
+            signInAnonymously,
+            signInWithCustomToken,
+            onAuthStateChanged,
+            getFirestore,
+            doc,
+            getDoc,
+            addDoc,
+            setDoc,
+            deleteDoc,
+            onSnapshot,
+            collection,
+            query,
+            where,
+            getDocs,
+            updateDoc,
+            setLogLevel
+        };
+    </script>
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .active-link {
+            background-color: #1e40af;
+        }
+
+        .active-tab {
+            border-bottom: 2px solid #2563eb;
+            color: #2563eb;
+        }
+
+        .page-content.hidden,
+        .attendance-section.hidden,
+        .finance-section.hidden {
+            display: none;
+        }
+
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+
+        #qrcode-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            min-height: 280px;
+        }
+
+        /* Status Badge Styles */
+        .status-badge {
+            display: inline-block;
+            padding: 0.25em 0.6em;
+            font-size: 0.75em;
+            font-weight: 700;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: 0.375rem;
+        }
+
+        .status-new-member {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .status-active {
+            background-color: #22c55e;
+            color: white;
+        }
+
+        .status-inactive {
+            background-color: #6b7280;
+            color: white;
+        }
+
+        .status-transferred {
+            background-color: #f97316;
+            color: white;
+        }
+    </style>
+</head>
+
+<body class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-blue-800 text-white flex flex-col p-4 shadow-lg">
+        <div class="mb-8">
+            <h1 class="text-2xl font-bold text-center">DC APAPA</h1>
+            <div id="user-id-container" class="mt-2 text-sm text-center text-blue-200 break-all"></div>
+        </div>
+        <nav class="flex-1">
+            <ul class="space-y-2">
+                <li><a href="#" data-page="dashboard-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 active-link">Dashboard</a>
+                </li>
+                <li><a href="#" data-page="analytics-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Analytics</a>
+                </li>
+                <li><a href="#" data-page="members-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Members</a>
+                </li>
+                <li><a href="#" data-page="visitors-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Visitors</a>
+                </li>
+                <li><a href="#" data-page="attendance-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Attendance</a>
+                </li>
+                <li><a href="#" data-page="finance-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Finance</a>
+                </li>
+                <li><a href="#" data-page="bulk-sms-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Bulk
+                        Sms</a>
+                </li>
+                <li><a href="#" data-page="equipment-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Equipment</a>
+                </li>
+                <li><a href="#" data-page="report-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Report</a>
+                </li>
+                <li><a href="#" data-page="settings-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Settings</a>
+                </li>
+                <li><a href="#" data-page="cluster-follow-up-page"
+                        class="nav-link flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Cluster
+                        follow-up</a>
+                </li>
+            </ul>
+        </nav>
+        <div class="mt-auto pt-4 border-t border-blue-700">
+            <a href="#" id="logout-link"
+                class="flex items-center p-3 rounded-lg hover:bg-blue-700 transition-colors duration-200">Logout</a>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col p-6 overflow-y-auto no-scrollbar">
+        <header class="bg-white rounded-xl shadow-md p-4 mb-6 flex justify-center items-center">
+            <h2 class="text-2xl font-bold text-blue-800">DC APAPA DATABASE</h2>
+        </header>
+
+        <!-- Page Containers -->
+        <div id="dashboard-page" class="page-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold text-blue-800">Dashboard Metrics</h3>
+                <button id="customize-dashboard-btn"
+                    class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg shadow hover:bg-gray-300 transition-colors duration-200 text-sm">Customize
+                    Dashboard</button>
+            </div>
+            <!-- Dashboard Cards -->
+            <section id="dashboard-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                <div id="sunday-card"
+                    class="bg-blue-600 text-white rounded-xl shadow-lg p-6 flex flex-col justify-center items-center text-center">
+                    <h3 class="text-xl font-medium">Total Sunday Attendance</h3>
+                    <p id="total-sunday" class="text-5xl font-bold mt-2">0</p>
+                </div>
+                <div id="mvp-card"
+                    class="bg-green-500 text-white rounded-xl shadow-lg p-6 flex flex-col justify-center items-center text-center">
+                    <h3 class="text-xl font-medium">Total MVP</h3>
+                    <p id="total-mvp" class="text-5xl font-bold mt-2">0</p>
+                </div>
+                <div id="satellite-card"
+                    class="bg-red-500 text-white rounded-xl shadow-lg p-6 flex flex-col justify-center items-center text-center">
+                    <h3 class="text-xl font-medium">Total Satellite Attendance</h3>
+                    <p id="total-satellite" class="text-5xl font-bold mt-2">0</p>
+                </div>
+                <div id="care-card"
+                    class="bg-teal-500 text-white rounded-xl shadow-lg p-6 flex flex-col justify-center items-center text-center">
+                    <h3 class="text-xl font-medium">Total Care Centre Attendance</h3>
+                    <p id="total-care" class="text-5xl font-bold mt-2">0</p>
+                </div>
+            </section>
+        </div>
+
+        <div id="analytics-page" class="page-content hidden">
+            <h3 class="text-2xl font-bold mb-6 text-blue-800">Analytics Engine</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Attendance Chart -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h4 class="text-xl font-bold text-gray-800 mb-4">Attendance Patterns</h4>
+                    <canvas id="attendance-chart"></canvas>
+                </div>
+
+                <!-- Financial Trends Chart -->
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h4 class="text-xl font-bold text-gray-800 mb-4">Financial Trends (Care Centers)</h4>
+                    <canvas id="financial-chart"></canvas>
+                </div>
+
+                <!-- Member Engagement Chart -->
+                <div class="bg-white rounded-xl shadow-lg p-6 md:col-span-2">
+                    <h4 class="text-xl font-bold text-gray-800 mb-4">Member Engagement Metrics</h4>
+                    <canvas id="engagement-chart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="members-page" class="page-content hidden">
+            <div class="flex space-x-4 mb-6">
+                <button id="show-profiles-btn"
+                    class="px-6 py-2 rounded-lg font-semibold bg-blue-600 text-white shadow-md">Member Profiles</button>
+                <button id="show-mvp-btn"
+                    class="px-6 py-2 rounded-lg font-semibold bg-gray-200 text-gray-700 shadow-md">MVP Records</button>
+            </div>
+
+            <!-- Member Profiles Section -->
+            <div id="member-profiles-section" class="bg-white rounded-xl shadow-lg p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-2xl font-bold text-blue-800">Member Profile & Lifecycle</h3>
+                    <button id="new-profile-btn"
+                        class="bg-blue-600 text-white px-4 py-2 rounded-lg shadow hover:bg-blue-700 transition-colors duration-200">Add
+                        New Profile</button>
+                </div>
+                <form id="member-profile-form" class="space-y-4">
+                    <input type="hidden" id="profile-doc-id">
+                    <!-- Personal Info -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <input type="text" id="profile-name" required placeholder="Full Name"
+                            class="rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="tel" id="profile-phone" placeholder="Phone"
+                            class="rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="email" id="profile-email" placeholder="Email"
+                            class="rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="text" id="profile-address" placeholder="Address"
+                            class="rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+
+                    <!-- Membership Lifecycle Section -->
+                    <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                        <h4 class="font-semibold text-blue-900 mb-2">Membership Lifecycle</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label for="member-status"
+                                    class="block text-sm font-medium text-gray-700">Status</label>
+                                <select id="member-status"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                                    <option value="New Member">New Member (Onboarding)</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive / Lapsed</option>
+                                    <option value="Transferred">Transferred</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="member-class"
+                                    class="block text-sm font-medium text-gray-700">Class</label>
+                                <select id="member-class"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                                    <option value="Regular Attender">Regular Attender</option>
+                                    <option value="Official Member">Official Member</option>
+                                    <option value="Worker">Worker</option>
+                                    <option value="Ministry Lead">Ministry Lead</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="renewal-date"
+                                    class="block text-sm font-medium text-gray-700">Renewal Date</label>
+                                <input type="date" id="renewal-date"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                            </div>
+                        </div>
+                        <div id="transfer-info-section" class="mt-4 space-y-2 hidden">
+                            <input type="text" id="transfer-church" placeholder="New Church / Branch"
+                                class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                            <input type="date" id="transfer-date"
+                                class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        </div>
+                        <div class="mt-2">
+                            <label for="status-change-notes" class="block text-sm font-medium text-gray-700">Notes for
+                                this status change (optional)</label>
+                            <input type="text" id="status-change-notes" placeholder="e.g., Completed membership class"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        </div>
+                    </div>
+
+                    <!-- Emergency Contact -->
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <h4 class="font-semibold text-gray-800 mb-2">Emergency Contact</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <input type="text" id="emergency-name" class="rounded-md border-gray-300 shadow-sm p-2"
+                                placeholder="Emergency Name">
+                            <input type="tel" id="emergency-phone" class="rounded-md border-gray-300 shadow-sm p-2"
+                                placeholder="Emergency Phone">
+                            <input type="text" id="emergency-relationship"
+                                class="rounded-md border-gray-300 shadow-sm p-2" placeholder="Relationship">
+                        </div>
+                    </div>
+
+                    <!-- Photos & Docs -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <input type="url" id="profile-photo-url" placeholder="Profile Photo URL"
+                            class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="url" id="document-url" placeholder="Document URL (e.g., certificate)"
+                            class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    </div>
+
+                    <!-- Custom Fields -->
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <h4 class="font-semibold text-gray-800 mb-2">Custom Fields</h4>
+                        <div id="custom-fields-container" class="space-y-2"></div>
+                        <button type="button" id="add-custom-field-btn"
+                            class="mt-2 bg-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm">Add Custom Field</button>
+                    </div>
+
+                    <button type="submit" id="profile-submit-btn"
+                        class="bg-green-600 text-white px-6 py-2 rounded-lg shadow hover:bg-green-700">Save Profile</button>
+                </form>
+
+                <!-- Status History Log -->
+                <div id="status-history-section" class="mt-6 bg-gray-50 p-4 rounded-lg border hidden">
+                    <h4 class="font-semibold text-gray-800 mb-2">Status Changes History</h4>
+                    <ul id="status-history-list" class="space-y-2 text-sm text-gray-600">
+                        <!-- History will be populated here -->
+                    </ul>
+                </div>
+
+                <div class="mt-8">
+                    <h4 class="text-xl font-bold text-gray-800 mb-4">Existing Members</h4>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full bg-white rounded-lg shadow-md">
+                            <thead class="bg-gray-200">
+                                <tr>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Name</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Phone</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Status</th>
+                                    <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="member-list" class="divide-y divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MVP Records Section -->
+            <div id="mvp-records-section" class="bg-white rounded-xl shadow-lg p-6 hidden">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">MVP Records</h3>
+                <form id="mvp-form" class="space-y-4">
+                    <input type="text" id="mvp-name" required placeholder="MVP Name"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    <input type="date" id="mvp-date" required
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    <button type="submit" class="bg-green-600 text-white px-6 py-2 rounded-lg">Add MVP Record</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="visitors-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Visitors</h3>
+                <p>This section is for visitor records. You can add a form here to capture visitor information.</p>
+            </div>
+        </div>
+
+        <div id="attendance-page" class="page-content hidden">
+            <div class="mb-6 border-b border-gray-200">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button id="manual-entry-tab"
+                        class="attendance-tab whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm active-tab">Manual
+                        Entry</button>
+                    <button id="digital-checkin-tab"
+                        class="attendance-tab whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">Digital
+                        Check-in</button>
+                </nav>
+            </div>
+
+            <div id="manual-entry-section" class="attendance-section">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold mb-4 text-blue-800">Sunday Attendance</h3>
+                    <form id="sunday-form" class="space-y-4 mb-8 pb-4 border-b border-gray-200">
+                        <input type="date" id="sunday-date" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="number" id="sunday-count" required placeholder="Attendance Count"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-lg">Add Sunday
+                            Record</button>
+                    </form>
+
+                    <h3 class="text-2xl font-bold mb-4 text-blue-800">Satellite Church Attendance</h3>
+                    <form id="satellite-form" class="space-y-4 mb-8 pb-4 border-b border-gray-200">
+                        <input type="text" id="satellite-location" required placeholder="Location"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="date" id="satellite-date" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="number" id="satellite-count" required placeholder="Attendance Count"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <button type="submit" class="bg-red-600 text-white px-6 py-2 rounded-lg">Add Satellite
+                            Record</button>
+                    </form>
+
+                    <h3 class="text-2xl font-bold mb-4 text-blue-800">Care Centre Records</h3>
+                    <form id="care-form" class="space-y-4">
+                        <select id="cmd-care-pastor" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2"></select>
+                        <select id="care-pastor" required
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2"></select>
+                        <input type="text" id="care-center-name" required readonly
+                            class="mt-1 block w-full bg-gray-100 p-2">
+                        <input type="text" id="care-center-address" required readonly
+                            class="mt-1 block w-full bg-gray-100 p-2">
+                        <input type="date" id="care-date" required
+                            class="mt-1 block w-full rounded-md border-gray-300 p-2">
+                        <input type="number" id="report-week" required
+                            class="mt-1 block w-full rounded-md border-gray-300 p-2" placeholder="Report Week">
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="number" id="male-count" required class="rounded-md border-gray-300 p-2"
+                                placeholder="Male">
+                            <input type="number" id="female-count" required class="rounded-md border-gray-300 p-2"
+                                placeholder="Female">
+                            <input type="number" id="children-count" required class="rounded-md border-gray-300 p-2"
+                                placeholder="Children">
+                            <input type="number" id="mvp-present" required class="rounded-md border-gray-300 p-2"
+                                placeholder="MVP Present">
+                        </div>
+                        <input type="number" id="soul-won" required
+                            class="mt-1 block w-full rounded-md border-gray-300 p-2" placeholder="Souls Won">
+                        <div class="grid grid-cols-2 gap-4">
+                            <input type="number" id="offering-cash" required class="rounded-md border-gray-300 p-2"
+                                placeholder="Offering (Cash)">
+                            <input type="number" id="offering-transfer" required class="rounded-md border-gray-300 p-2"
+                                placeholder="Offering (Transfer)">
+                        </div>
+                        <textarea id="next-goals" rows="3"
+                            class="mt-1 block w-full rounded-md border-gray-300 p-2"
+                            placeholder="Goals for next meeting"></textarea>
+                        <input type="text" id="treasurer-name" required
+                            class="mt-1 block w-full rounded-md border-gray-300 p-2" placeholder="Treasurer Name">
+                        <div class="flex items-center"><input id="met-goals" type="checkbox" class="h-4 w-4"><label
+                                for="met-goals" class="ml-2">Met Goals?</label></div>
+                        <button type="submit" class="bg-teal-600 text-white px-6 py-2 rounded-lg">Add Care Centre
+                            Record</button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="digital-checkin-section" class="attendance-section hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-1 bg-white rounded-xl shadow-lg p-6 space-y-4">
+                        <h3 class="text-xl font-bold text-blue-800">QR Code Check-in</h3>
+                        <select id="service-select"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                            <option>Sunday First Service</option>
+                            <option>Sunday Second Service</option>
+                            <option>Midweek Bible Study</option>
+                            <option>Special Event</option>
+                        </select>
+                        <div id="qrcode-container" class="bg-gray-50">
+                            <p class="text-gray-500">QR code will appear here</p>
+                        </div>
+                        <button id="generate-qr-btn" class="w-full bg-blue-600 text-white px-6 py-2 rounded-lg">Generate
+                            QR Code</button>
+                    </div>
+
+                    <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-xl font-bold text-blue-800 mb-4">Attendance History (Last 50)</h3>
+                        <div class="overflow-y-auto max-h-96">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200 sticky top-0">
+                                    <tr>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Member Name
+                                        </th>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Service
+                                        </th>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Check-in
+                                            Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="checkin-history-body" class="divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-xl font-bold text-blue-800 mb-4">Automated Absence Follow-up</h3>
+                    <div class="flex items-center space-x-4">
+                        <div class="flex-1">
+                            <label for="absence-days" class="block text-sm font-medium text-gray-700">Find members
+                                absent for more than:</label>
+                            <select id="absence-days"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2">
+                                <option value="7">1 Week</option>
+                                <option value="14">2 Weeks</option>
+                                <option value="21">3 Weeks</option>
+                                <option value="30">1 Month</option>
+                            </select>
+                        </div>
+                        <button id="find-absentees-btn"
+                            class="self-end bg-orange-500 text-white px-6 py-2 rounded-lg">Find Absentees</button>
+                    </div>
+                    <div id="absentee-list-container" class="mt-4 hidden">
+                        <h4 class="font-semibold text-gray-800">Members to Follow-up:</h4>
+                        <ul id="absentee-list" class="list-disc list-inside mt-2 text-gray-700 max-h-48 overflow-y-auto">
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="finance-page" class="page-content hidden">
+            <div class="mb-6 border-b border-gray-200">
+                <nav class="flex space-x-4" aria-label="Tabs">
+                    <button id="donation-management-tab"
+                        class="finance-tab whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm active-tab">Donation
+                        Management</button>
+                    <button id="reports-statements-tab"
+                        class="finance-tab whitespace-nowrap pb-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">Reports
+                        & Statements</button>
+                </nav>
+            </div>
+        
+            <!-- Donation Management Section -->
+            <div id="donation-management-section" class="finance-section">
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                    <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-2xl font-bold mb-4 text-blue-800">Record a Donation</h3>
+                        <form id="donation-form" class="space-y-4">
+                            <input type="number" id="donation-amount" required placeholder="Amount"
+                                class="mt-1 block w-full rounded-md border-gray-300 p-2">
+                            <input type="text" id="donor-name" required placeholder="Donor Name"
+                                class="mt-1 block w-full rounded-md border-gray-300 p-2">
+                            <input type="email" id="donor-email" required placeholder="Donor Email"
+                                class="mt-1 block w-full rounded-md border-gray-300 p-2">
+        
+                            <div>
+                                <label class="text-sm font-medium text-gray-700">Payment Method</label>
+                                <div class="flex items-center space-x-4 mt-1">
+                                    <label><input type="radio" name="payment-method" value="Card" checked class="mr-1">Card</label>
+                                    <label><input type="radio" name="payment-method" value="PayPal" class="mr-1">PayPal</label>
+                                    <label><input type="radio" name="payment-method" value="Cash" class="mr-1">Cash</label>
+                                </div>
+                            </div>
+        
+                            <div>
+                                <label class="text-sm font-medium text-gray-700">Donation Type</label>
+                                <div class="flex items-center space-x-4 mt-1">
+                                    <label><input type="radio" name="donation-type" value="One-Time" checked class="mr-1">One-Time</label>
+                                    <label><input type="radio" name="donation-type" value="Recurring" class="mr-1">Recurring</label>
+                                </div>
+                                <select id="recurring-frequency" class="hidden mt-2 w-full rounded-md border-gray-300 p-2">
+                                    <option>Weekly</option>
+                                    <option>Monthly</option>
+                                    <option>Annually</option>
+                                </select>
+                            </div>
+        
+                            <div>
+                                <label for="donation-campaign" class="text-sm font-medium text-gray-700">Campaign</label>
+                                <select id="donation-campaign" required
+                                    class="mt-1 block w-full rounded-md border-gray-300 p-2">
+                                    <option>General Fund / Tithes</option>
+                                    <option>Building Project</option>
+                                    <option>Missions</option>
+                                    <option>Community Outreach</option>
+                                </select>
+                            </div>
+        
+                            <div class="flex items-center">
+                                <input id="gift-aid" type="checkbox" class="h-4 w-4 rounded">
+                                <label for="gift-aid" class="ml-2 text-sm">This donation is eligible for Gift Aid.</label>
+                            </div>
+        
+                            <button type="submit" class="w-full bg-green-600 text-white px-6 py-3 rounded-lg shadow hover:bg-green-700">Record Donation</button>
+                        </form>
+                    </div>
+        
+                    <div class="lg:col-span-3 bg-white rounded-xl shadow-lg p-6">
+                        <h3 class="text-2xl font-bold text-blue-800 mb-4">Recent Donations</h3>
+                        <div class="overflow-y-auto max-h-[600px]">
+                            <table class="min-w-full bg-white">
+                                <thead class="bg-gray-200 sticky top-0">
+                                    <tr>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Donor</th>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Amount</th>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Campaign</th>
+                                        <th class="py-2 px-4 text-left text-sm font-semibold text-gray-700">Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-donations-body" class="divide-y divide-gray-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        
+            <!-- Reports & Statements Section -->
+            <div id="reports-statements-section" class="finance-section hidden">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold mb-4 text-blue-800">Generate Donor Statement</h3>
+                    <div class="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4 mb-6">
+                        <input type="email" id="statement-email" required placeholder="Donor's Email Address" class="flex-grow w-full rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="date" id="statement-start-date" required class="w-full sm:w-auto rounded-md border-gray-300 shadow-sm p-2">
+                        <input type="date" id="statement-end-date" required class="w-full sm:w-auto rounded-md border-gray-300 shadow-sm p-2">
+                        <button id="generate-statement-btn" class="bg-purple-600 text-white px-6 py-2 rounded-lg">Generate</button>
+                    </div>
+                    <div id="statement-output" class="hidden mt-6 border-t pt-4">
+                        <!-- Statement content will be rendered here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="bulk-sms-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Bulk SMS</h3>
+                <p>This page can be used to send bulk SMS messages to members or visitors.</p>
+            </div>
+        </div>
+
+        <div id="equipment-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Equipment</h3>
+                <p>This page is for managing church equipment and assets.</p>
+            </div>
+        </div>
+
+        <div id="report-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Report</h3>
+                <div class="flex flex-col sm:flex-row items-center space-y-4 sm:space-y-0 sm:space-x-4 mb-6">
+                    <input type="date" id="start_date" name="start_date"
+                        class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    <input type="date" id="end_date" name="end_date"
+                        class="block w-full rounded-md border-gray-300 shadow-sm p-2">
+                    <button id="generate-report-btn" class="bg-green-500 text-white px-6 py-2 rounded-lg">Generate Excel
+                        Report</button>
+                </div>
+                <div class="mt-6 overflow-x-auto">
+                    <table id="report-table" class="min-w-full bg-white rounded-lg shadow-md">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">CMD Care Pastor</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Care Pastor</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Care Centre Name
+                                </th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Date</th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Total Attendance
+                                </th>
+                                <th class="py-3 px-4 text-left text-sm font-semibold text-gray-700">Souls Won</th>
+                            </tr>
+                        </thead>
+                        <tbody id="registers-table-body" class="text-gray-600 divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Settings</h3>
+                <p>This is where administration controls would go, such as user management or data import/export.</p>
+            </div>
+        </div>
+
+        <div id="cluster-follow-up-page" class="page-content hidden">
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-bold mb-4 text-blue-800">Cluster Follow-up</h3>
+                <p>This section is for managing follow-up activities with church clusters.</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Global Message Modal (replaces alert/confirm) -->
+    <div id="message-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-overlay">
+        <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full text-center">
+            <p id="modal-message" class="text-lg text-gray-700"></p>
+            <button onclick="hideModal()"
+                class="mt-4 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700">OK</button>
+        </div>
+    </div>
+
+    <!-- Dashboard Customization Modal -->
+    <div id="customize-dashboard-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center modal-overlay">
+        <div class="bg-white p-8 rounded-lg shadow-xl max-w-lg w-full">
+            <h4 class="text-xl font-bold mb-4">Customize Dashboard</h4>
+            <div class="space-y-4">
+                <div class="flex items-center">
+                    <input type="checkbox" id="toggle-sunday" class="h-4 w-4 rounded text-blue-600">
+                    <label for="toggle-sunday" class="ml-3 text-gray-700">Show Total Sunday Attendance</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" id="toggle-mvp" class="h-4 w-4 rounded text-blue-600">
+                    <label for="toggle-mvp" class="ml-3 text-gray-700">Show Total MVP</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" id="toggle-satellite" class="h-4 w-4 rounded text-blue-600">
+                    <label for="toggle-satellite" class="ml-3 text-gray-700">Show Total Satellite Attendance</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="checkbox" id="toggle-care" class="h-4 w-4 rounded text-blue-600">
+                    <label for="toggle-care" class="ml-3 text-gray-700">Show Total Care Centre Attendance</label>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-4">
+                <button id="cancel-customize-btn" class="px-4 py-2 rounded-lg text-gray-700 bg-gray-200">Cancel</button>
+                <button id="save-customize-btn" class="px-4 py-2 rounded-lg text-white bg-blue-600">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/xlsx.min.js"></script>
+
+    <script type="module">
+        // Import Firebase functions from the window object
+        const {
+            initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged,
+            getFirestore, addDoc, setDoc, deleteDoc, onSnapshot, collection, query, where, getDocs, updateDoc, setLogLevel, doc, getDoc
+        } = window.firebase;
+
+        // Global variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        let db, auth, userId, qrcodeInstance = null;
+        setLogLevel('debug');
+
+        const careCentreOptions = [
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Chikodi Okorie", centerName: "Goshen", centerAddress: "180 Uzor Street Ajegunle" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Ebuka Ogbuja", centerName: "Goshen", centerAddress: "246,Taiwo street" },
+            { cmdCarePastor: "P. Rita Iheanyi (CMD over Ago/Bucknor)", carePastor: "Sis Ngozi", centerName: "Overcomers", centerAddress: "No 6 Ladisa crescent, Apple estate, Amuwo Odofin" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Frank Anasonwu", centerName: "Glory Cell", centerAddress: "23 Opaleye Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Clara Nkwocha", centerName: "Shammah’S House", centerAddress: "30/80 Uzor Street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Daniel Utodio", centerName: "David's Tribe", centerAddress: "34 Olowosu Street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Arinze Ifeanyi", centerName: "God’s Power House", centerAddress: "1 layode street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Blessing Akogwu", centerName: "Akogun", centerAddress: "Akogun street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Ese Sese Atina", centerName: "House of peace 1", centerAddress: "Geouey" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Success Akanno", centerName: "Holy Nation", centerAddress: "39 Ben onyeka Street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Chikodi Okorie", centerName: "Goshen Care Centre", centerAddress: "80, Uzor Street, Ajegunle, Lagos" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Prosper Ogbuja", centerName: "Yahweh", centerAddress: "181b Uzor street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Miss Mary Peter", centerName: "Spring Of Light", centerAddress: "55 Iyalode Street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Daniella Edeh", centerName: "Engraced Tribe", centerAddress: "53, Taiwo street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Chukwu Chisom", centerName: "Ojo Road Cell branch two", centerAddress: "17 Agbeke Street, Off Ojo Road" },
+            { cmdCarePastor: "P. Rita Iheanyi (CMD over Ago/Bucknor)", carePastor: "Nzekwe Kingsley", centerName: "Bucknor", centerAddress: "2 Ifechukwu Street bocknor" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Godswill Nwosu", centerName: "Oasis Cell", centerAddress: "13 College Road" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Gabriel Anthony", centerName: "God's Breed", centerAddress: "69 Fasasi Street Olodi-Apapa" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Naomi Echefu", centerName: "Peniel", centerAddress: "03 Ladega" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Clara Nkwocha", centerName: "Shammah's House Care Centre", centerAddress: "30/80 Uzor Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Christian Edoziem", centerName: "Glorious cell", centerAddress: "61 mba street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Wisdom Anyia", centerName: "Krainos Care Center", centerAddress: "No 32 Idi Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Misheal Nwobodo", centerName: "Bethel", centerAddress: "154 uzor street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Moses Anthony", centerName: "Shining light", centerAddress: "21 salawu street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Blessing Akogwu", centerName: "Akogun", centerAddress: "Akogun street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Success Akanno", centerName: "Holy Nation", centerAddress: "39 Ben onyeka Street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Precious Nwafor", centerName: "Grace Haven", centerAddress: "Bethel Place beside Rolex school" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Daniel Utodio", centerName: "David's Tribe", centerAddress: "34, Olowosu street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Kosi Paul", centerName: "Hassanah cell 2", centerAddress: "25 babatunde Street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Samson Onukurefe", centerName: "Citadel care center", centerAddress: "84,uzor street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Gabriel jimoh", centerName: "LionsTribe", centerAddress: "16 Canal Road Oriege" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Christian Edoziem", centerName: "Glorious cell", centerAddress: "61 mba street ajegunle apapa lagos" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Prosper Ogbuja", centerName: "Goshen", centerAddress: "80 Uzor street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Mary Peter", centerName: "Spring Of Light Care center", centerAddress: "54 Iyalode Street Ajegunle" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Blessing Bartholomew", centerName: "Koinonia care center", centerAddress: "3 Otakoya street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Samson Onukurefe", centerName: "Citadel", centerAddress: "84 uzor street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Ebube Paul", centerName: "Bethel 2", centerAddress: "143 Uzor" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Chukwu Chisom", centerName: "Ojo Road Cell Division 2", centerAddress: "17 Agbeke street Ojo Road" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Mary Peter", centerName: "Spring Of Light", centerAddress: "54 IYALODE" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Michael Iheakachi", centerName: "Hosanna Cell", centerAddress: "10 Jones waribi Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Winner Jack", centerName: "Ojo Road Care Center", centerAddress: "50 Ojo Road" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Moses Anthony", centerName: "Shinning Light", centerAddress: "21 salawu street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Success Akanno", centerName: "Gospel world", centerAddress: "13 Briemo Street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Gabriel Anthony", centerName: "God'S Breed Care Centre", centerAddress: "69 Fasasi Street Olodi-Apapa Lagos" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Wisdom Anyia", centerName: "Kainos", centerAddress: "20 Idi street Ajegunle Apapa Lagos" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Blessing Bartholomew", centerName: "Koinonia", centerAddress: "3 Otakoya street" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Kosi Paul", centerName: "Hosannah Cell 2", centerAddress: "32 babatunde" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Ese Sese Atina", centerName: "House Of Peace 2", centerAddress: "79 Goriola Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Rachael Etinagbedia", centerName: "House Of Peace 1", centerAddress: "29b, Aduba Close, Off Peter Street" },
+            { cmdCarePastor: "Barr.Donald Ikebude (CMD Over Achakpo/Ojo Road)", carePastor: "Christian Edoziem", centerName: "Glorious Cell", centerAddress: "Glorious cell" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Naomi Echefu", centerName: "Peniel", centerAddress: "3 ladega street" },
+            { cmdCarePastor: "Martins Ogbuja (CMD over Tolu/Ajasa)", carePastor: "Nnabuihe Bright Ihuoma", centerName: "House of Prayer", centerAddress: "64 lawani street Olodi apapa Lagos" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Precious Nwafor", centerName: "Grace Haven", centerAddress: "Bethel place beside Rolex school" },
+            { cmdCarePastor: "P.Joshua Kelechi (CMD over Wilmer/Coconut)", carePastor: "Faith Joseph", centerName: "Holy Nation", centerAddress: "39, Ben onyeka Street" },
+            { cmdCarePastor: "Chikodi Okorie (CMD Over Oregie)", carePastor: "Chikodi Okorie", centerName: "Goshen", centerAddress: "180 Uzor Street Ajegunle" }
+        ];
+
+        // --- Utility Functions ---
+        function showModal(message) {
+            document.getElementById('modal-message').innerText = message;
+            document.getElementById('message-modal').classList.remove('hidden');
+        }
+        function hideModal() {
+            document.getElementById('message-modal').classList.add('hidden');
+        }
+        window.hideModal = hideModal;
+
+        // --- Firebase Initialization and Auth ---
+        async function initializeAppAndAuth() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (initialAuthToken) await signInWithCustomToken(auth, initialAuthToken);
+                else await signInAnonymously(auth);
+
+                onAuthStateChanged(auth, user => {
+                    if (user) {
+                        userId = user.uid;
+                        document.getElementById('user-id-container').innerText = `User ID: ${userId}`;
+                        setupFirestoreListeners();
+                        setupDashboardCustomization();
+                        populateCareCentreDropdowns();
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                showModal("Application failed to start.");
+            }
+        }
+
+        // --- Dashboard Customization Logic ---
+        function setupDashboardCustomization() {
+            const customizeModal = document.getElementById('customize-dashboard-modal');
+            const customizeBtn = document.getElementById('customize-dashboard-btn');
+            const saveBtn = document.getElementById('save-customize-btn');
+            const cancelBtn = document.getElementById('cancel-customize-btn');
+            const dashboardSettingsRef = doc(db, `/artifacts/${appId}/users/${userId}/settings/dashboard_settings`);
+
+            const cardMap = {
+                'sunday-card': 'toggle-sunday',
+                'mvp-card': 'toggle-mvp',
+                'satellite-card': 'toggle-satellite',
+                'care-card': 'toggle-care'
+            };
+
+            onSnapshot(dashboardSettingsRef, (docSnap) => {
+                const settings = docSnap.exists() ? docSnap.data() : { sunday: true, mvp: true, satellite: true, care: true };
+                for (const cardId in cardMap) {
+                    const card = document.getElementById(cardId);
+                    const isVisible = settings[cardMap[cardId].replace('toggle-', '')];
+                    card.classList.toggle('hidden', !isVisible);
+                    document.getElementById(cardMap[cardId]).checked = isVisible;
+                }
+            });
+
+            customizeBtn.addEventListener('click', () => customizeModal.classList.remove('hidden'));
+            cancelBtn.addEventListener('click', () => customizeModal.classList.add('hidden'));
+
+            saveBtn.addEventListener('click', async () => {
+                const newSettings = {
+                    sunday: document.getElementById('toggle-sunday').checked,
+                    mvp: document.getElementById('toggle-mvp').checked,
+                    satellite: document.getElementById('toggle-satellite').checked,
+                    care: document.getElementById('toggle-care').checked,
+                };
+                try {
+                    await setDoc(dashboardSettingsRef, newSettings, { merge: true });
+                    showModal('Dashboard settings saved!');
+                    customizeModal.classList.add('hidden');
+                } catch (e) {
+                    console.error('Error saving dashboard settings:', e);
+                    showModal('Failed to save dashboard settings.');
+                }
+            });
+        }
+
+        // --- Firestore Listeners ---
+        function setupFirestoreListeners() {
+            const collections = {
+                'sunday_attendance': (docs) => docs.reduce((sum, doc) => sum + (parseInt(doc.data().count) || 0), 0),
+                'mvp_records': (docs) => docs.length,
+                'satellite_attendance': (docs) => docs.reduce((sum, doc) => sum + (parseInt(doc.data().count) || 0), 0),
+                'care_centre_records': (docs) => docs.reduce((sum, doc) => {
+                    const data = doc.data();
+                    return sum + (parseInt(data.maleCount) || 0) + (parseInt(data.femaleCount) || 0) + (parseInt(data.childrenCount) || 0);
+                }, 0)
+            };
+            const dashboardElements = {
+                'sunday_attendance': 'total-sunday',
+                'mvp_records': 'total-mvp',
+                'satellite_attendance': 'total-satellite',
+                'care_centre_records': 'total-care'
+            };
+
+            onSnapshot(collection(db, `/artifacts/${appId}/public/data/sunday_attendance`), (snapshot) => {
+                const docs = snapshot.docs;
+                document.getElementById(dashboardElements['sunday_attendance']).innerText = collections['sunday_attendance'](docs);
+                renderAttendanceChart(docs);
+            });
+            onSnapshot(collection(db, `/artifacts/${appId}/public/data/mvp_records`), (snapshot) => {
+                document.getElementById(dashboardElements['mvp_records']).innerText = collections['mvp_records'](snapshot.docs);
+            });
+            onSnapshot(collection(db, `/artifacts/${appId}/public/data/satellite_attendance`), (snapshot) => {
+                document.getElementById(dashboardElements['satellite_attendance']).innerText = collections['satellite_attendance'](snapshot.docs);
+            });
+            onSnapshot(collection(db, `/artifacts/${appId}/public/data/care_centre_records`), (snapshot) => {
+                const docs = snapshot.docs;
+                document.getElementById(dashboardElements['care_centre_records']).innerText = collections['care_centre_records'](docs);
+                updateRegistersTable(docs.map(d => d.data()));
+                renderFinancialChart(docs);
+            });
+            onSnapshot(collection(db, `/artifacts/${appId}/public/data/member_profiles`), (snapshot) => {
+                const members = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                updateMemberList(members);
+                renderMemberEngagementChart(members);
+            });
+            onSnapshot(query(collection(db, `/artifacts/${appId}/public/data/digital_attendance`)), (snapshot) => {
+                updateCheckinHistory(snapshot.docs.map(d => d.data()));
+            });
+            onSnapshot(query(collection(db, `/artifacts/${appId}/public/data/donations`)), (snapshot) => {
+                updateRecentDonations(snapshot.docs.map(d => d.data()));
+            });
+        }
+        
+        // --- Analytics Engine Chart Rendering ---
+        let attendanceChart, financialChart, engagementChart;
+
+        function renderAttendanceChart(docs) {
+            const data = docs.map(d => d.data());
+            const attendanceByDate = data.reduce((acc, entry) => {
+                if (entry.date) {
+                    const dateKey = entry.date;
+                    acc[dateKey] = (acc[dateKey] || 0) + (parseInt(entry.count) || 0);
+                }
+                return acc;
+            }, {});
+            const labels = Object.keys(attendanceByDate).sort((a,b) => new Date(a) - new Date(b));
+            const counts = labels.map(label => attendanceByDate[label]);
+
+            const ctx = document.getElementById('attendance-chart').getContext('2d');
+            if (attendanceChart) attendanceChart.destroy();
+            attendanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Sunday Attendance',
+                        data: counts,
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.2)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function renderFinancialChart(docs) {
+            const data = docs.map(d => d.data());
+            const offeringsByMonth = data.reduce((acc, entry) => {
+                if (entry.careDate) {
+                    const month = entry.careDate.substring(0, 7); // YYYY-MM
+                    const totalOffering = (parseInt(entry.offeringCash) || 0) + (parseInt(entry.offeringTransfer) || 0);
+                    acc[month] = (acc[month] || 0) + totalOffering;
+                }
+                return acc;
+            }, {});
+            const labels = Object.keys(offeringsByMonth).sort();
+            const totals = labels.map(label => offeringsByMonth[label]);
+
+            const ctx = document.getElementById('financial-chart').getContext('2d');
+            if (financialChart) financialChart.destroy();
+            financialChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Total Offerings',
+                        data: totals,
+                        backgroundColor: '#047857',
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function renderMemberEngagementChart(members) {
+            const statusCounts = members.reduce((acc, member) => {
+                 const status = member.status || 'New Member';
+                 acc[status] = (acc[status] || 0) + 1;
+                 return acc;
+            }, {});
+
+            const labels = Object.keys(statusCounts);
+            const data = Object.values(statusCounts);
+            
+            const ctx = document.getElementById('engagement-chart').getContext('2d');
+            if (engagementChart) engagementChart.destroy();
+            engagementChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Member Status Distribution',
+                        data: data,
+                        backgroundColor: ['#3b82f6', '#22c55e', '#6b7280', '#f97316', '#ef4444'],
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+        
+        // --- Form Submission Handlers ---
+        async function handleFormSubmit(event, collectionName, dataExtractor, successMessage, callback) {
+            event.preventDefault();
+            try {
+                const data = dataExtractor(event.target);
+                await addDoc(collection(db, `/artifacts/${appId}/public/data/${collectionName}`), { ...data, timestamp: new Date().toISOString(), userId });
+                showModal(successMessage);
+                if(callback) callback(event.target);
+            } catch (e) {
+                console.error("Error adding document: ", e);
+                showModal("Error saving record.");
+            }
+        }
+        
+        document.getElementById('mvp-form').addEventListener('submit', e => handleFormSubmit(e, 'mvp_records', f => ({ name: f['mvp-name'].value, date: f['mvp-date'].value }), "MVP record added!", f => f.reset()));
+        document.getElementById('sunday-form').addEventListener('submit', e => handleFormSubmit(e, 'sunday_attendance', f => ({ date: f['sunday-date'].value, count: parseInt(f['sunday-count'].value) }), "Sunday attendance added!", f => f.reset()));
+        document.getElementById('satellite-form').addEventListener('submit', e => handleFormSubmit(e, 'satellite_attendance', f => ({ location: f['satellite-location'].value, date: f['satellite-date'].value, count: parseInt(f['satellite-count'].value) }), "Satellite record added!", f => f.reset()));
+        document.getElementById('care-form').addEventListener('submit', e => handleFormSubmit(e, 'care_centre_records', f => ({ cmdCarePastor: f['cmd-care-pastor'].value, carePastor: f['care-pastor'].value, careCenterName: f['care-center-name'].value, careCenterAddress: f['care-center-address'].value, careDate: f['care-date'].value, reportWeek: parseInt(f['report-week'].value), maleCount: parseInt(f['male-count'].value), femaleCount: parseInt(f['female-count'].value), childrenCount: parseInt(f['children-count'].value), mvpPresent: parseInt(f['mvp-present'].value), soulWon: parseInt(f['soul-won'].value), offeringCash: parseInt(f['offering-cash'].value), offeringTransfer: parseInt(f['offering-transfer'].value), nextGoals: f['next-goals'].value, treasurerName: f['treasurer-name'].value, metGoals: f['met-goals'].checked }), "Care Centre record added!", f => f.reset()));
+        document.getElementById('donation-form').addEventListener('submit', e => handleFormSubmit(e, 'donations', f => ({
+            amount: parseFloat(f['donation-amount'].value),
+            donorName: f['donor-name'].value,
+            donorEmail: f['donor-email'].value,
+            paymentMethod: f['payment-method'].value,
+            donationType: f['donation-type'].value,
+            recurringFrequency: f['donation-type'].value === 'Recurring' ? f['recurring-frequency'].value : null,
+            campaign: f['donation-campaign'].value,
+            giftAidOptIn: f['gift-aid'].checked,
+            donationDate: new Date().toISOString().split('T')[0]
+        }), "Donation recorded successfully!", f => f.reset()));
+
+        // --- Member Profile & Lifecycle Logic ---
+        const profileForm = document.getElementById('member-profile-form');
+        let isEditing = false, currentProfileId = null, currentProfileData = {};
+
+        document.getElementById('add-custom-field-btn').addEventListener('click', () => addCustomField());
+        profileForm.addEventListener('submit', handleProfileSubmit);
+        document.getElementById('new-profile-btn').addEventListener('click', clearProfileForm);
+        document.getElementById('member-status').addEventListener('change', (e) => {
+            document.getElementById('transfer-info-section').classList.toggle('hidden', e.target.value !== 'Transferred');
+        });
+
+        function addCustomField(key = '', value = '') {
+            const fieldId = `custom-field-${Date.now()}`;
+            const fieldHtml = `
+                <div id="${fieldId}" class="flex items-center space-x-2">
+                    <input type="text" placeholder="Field Name" value="${key}" class="flex-1 rounded-md border-gray-300 p-2 text-sm">
+                    <input type="text" placeholder="Value" value="${value}" class="flex-1 rounded-md border-gray-300 p-2 text-sm">
+                    <button type="button" onclick="document.getElementById('${fieldId}').remove()" class="text-red-500">Remove</button>
+                </div>`;
+            document.getElementById('custom-fields-container').insertAdjacentHTML('beforeend', fieldHtml);
+        }
+
+        async function handleProfileSubmit(e) {
+            e.preventDefault();
+            const newStatus = document.getElementById('member-status').value;
+            let statusHistory = currentProfileData.statusHistory || [];
+
+            if (isEditing && currentProfileData.status !== newStatus) {
+                statusHistory.push({
+                    status: newStatus,
+                    date: new Date().toISOString().split('T')[0],
+                    notes: document.getElementById('status-change-notes').value || 'Status updated.'
+                });
+            }
+
+            const customFields = {};
+            document.getElementById('custom-fields-container').querySelectorAll('div > input').forEach(input => {
+                const key = input.previousElementSibling.value;
+                const value = input.value;
+                if (key) customFields[key] = value;
+            });
+
+            const data = {
+                fullName: document.getElementById('profile-name').value, phone: document.getElementById('profile-phone').value, email: document.getElementById('profile-email').value, address: document.getElementById('profile-address').value,
+                status: newStatus, membershipClass: document.getElementById('member-class').value, renewalDate: document.getElementById('renewal-date').value,
+                transferInfo: newStatus === 'Transferred' ? { newChurch: document.getElementById('transfer-church').value, transferDate: document.getElementById('transfer-date').value } : {},
+                emergencyContact: { name: document.getElementById('emergency-name').value, phone: document.getElementById('emergency-phone').value, relationship: document.getElementById('emergency-relationship').value },
+                photoUrl: document.getElementById('profile-photo-url').value, documentUrl: document.getElementById('document-url').value, customFields, statusHistory
+            };
+
+            try {
+                if (isEditing) {
+                    await updateDoc(doc(db, `/artifacts/${appId}/public/data/member_profiles/${currentProfileId}`), data);
+                    showModal("Profile updated!");
+                } else {
+                    data.statusHistory.push({ status: newStatus, date: new Date().toISOString().split('T')[0], notes: 'Profile created.' });
+                    await addDoc(collection(db, `/artifacts/${appId}/public/data/member_profiles`), { ...data, createdAt: new Date().toISOString(), userId });
+                    showModal("Profile created!");
+                }
+                clearProfileForm();
+            } catch (error) { console.error("Error saving profile:", error); showModal("Error saving profile."); }
+        }
+
+        function clearProfileForm() {
+            profileForm.reset();
+            isEditing = false; currentProfileId = null; currentProfileData = {};
+            document.getElementById('custom-fields-container').innerHTML = '';
+            document.getElementById('profile-submit-btn').textContent = 'Save Profile';
+            document.getElementById('status-history-section').classList.add('hidden');
+            document.getElementById('transfer-info-section').classList.add('hidden');
+        }
+
+        async function editProfile(profileId) {
+            clearProfileForm();
+            const profileDoc = await getDoc(doc(db, `/artifacts/${appId}/public/data/member_profiles/${profileId}`));
+            if (profileDoc.exists()) {
+                currentProfileData = profileDoc.data(); isEditing = true; currentProfileId = profileId;
+                document.getElementById('profile-name').value = currentProfileData.fullName || ''; document.getElementById('profile-phone').value = currentProfileData.phone || ''; document.getElementById('profile-email').value = currentProfileData.email || ''; document.getElementById('profile-address').value = currentProfileData.address || '';
+                document.getElementById('member-status').value = currentProfileData.status || 'New Member'; document.getElementById('member-class').value = currentProfileData.membershipClass || 'Regular Attender'; document.getElementById('renewal-date').value = currentProfileData.renewalDate || '';
+                if(currentProfileData.status === 'Transferred') {
+                    document.getElementById('transfer-info-section').classList.remove('hidden');
+                    document.getElementById('transfer-church').value = currentProfileData.transferInfo?.newChurch || ''; document.getElementById('transfer-date').value = currentProfileData.transferInfo?.transferDate || '';
+                }
+                document.getElementById('emergency-name').value = currentProfileData.emergencyContact?.name || ''; document.getElementById('emergency-phone').value = currentProfileData.emergencyContact?.phone || ''; document.getElementById('emergency-relationship').value = currentProfileData.emergencyContact?.relationship || '';
+                document.getElementById('profile-photo-url').value = currentProfileData.photoUrl || ''; document.getElementById('document-url').value = currentProfileData.documentUrl || '';
+                if (currentProfileData.customFields) { for (const [key, value] of Object.entries(currentProfileData.customFields)) addCustomField(key, value); }
+                const historyList = document.getElementById('status-history-list'); historyList.innerHTML = '';
+                if (currentProfileData.statusHistory?.length > 0) {
+                    currentProfileData.statusHistory.forEach(item => historyList.insertAdjacentHTML('beforeend', `<li><strong>${item.date}:</strong> ${item.status} - <em>${item.notes || ''}</em></li>`));
+                    document.getElementById('status-history-section').classList.remove('hidden');
+                }
+                document.getElementById('profile-submit-btn').textContent = 'Update Profile';
+                document.getElementById('member-profiles-section').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+        window.editProfile = editProfile;
+
+        async function deleteProfile(profileId) {
+            if (confirm("Are you sure?")) {
+                try { await deleteDoc(doc(db, `/artifacts/${appId}/public/data/member_profiles/${profileId}`)); showModal("Profile deleted!"); } 
+                catch (error) { showModal("Error deleting profile."); }
+            }
+        }
+        window.deleteProfile = deleteProfile;
+
+        function updateMemberList(members) {
+            const memberList = document.getElementById('member-list'); memberList.innerHTML = '';
+            members.forEach(member => {
+                const statusClass = (member.status || 'new member').toLowerCase().replace(/ /g, '-').replace('/', '');
+                memberList.insertAdjacentHTML('beforeend', `
+                    <tr class="hover:bg-gray-100">
+                        <td class="py-3 px-4">${member.fullName || 'N/A'}</td>
+                        <td class="py-3 px-4">${member.phone || 'N/A'}</td>
+                        <td class="py-3 px-4"><span class="status-badge status-${statusClass}">${member.status || 'New Member'}</span></td>
+                        <td class="py-3 px-4">
+                            <button class="bg-blue-500 text-white px-3 py-1 rounded-lg text-xs mr-2" onclick="editProfile('${member.id}')">Edit</button>
+                            <button class="bg-red-500 text-white px-3 py-1 rounded-lg text-xs" onclick="deleteProfile('${member.id}')">Delete</button>
+                        </td>
+                    </tr>`);
+            });
+        }
+        
+        // --- Care Centre Dropdown Logic ---
+        function populateCareCentreDropdowns() {
+            const cmdPastorSelect = document.getElementById('cmd-care-pastor');
+            const carePastorSelect = document.getElementById('care-pastor');
+            const cmdPastors = [...new Set(careCentreOptions.map(o => o.cmdCarePastor))].sort();
+            cmdPastorSelect.innerHTML = '<option value="">Select CMD Care Pastor</option>' + cmdPastors.map(p => `<option value="${p}">${p}</option>`).join('');
+            
+            cmdPastorSelect.addEventListener('change', () => {
+                const filtered = careCentreOptions.filter(o => o.cmdCarePastor === cmdPastorSelect.value);
+                carePastorSelect.innerHTML = '<option value="">Select Care Pastor</option>' + [...new Set(filtered.map(o => o.carePastor))].sort().map(p => `<option value="${p}">${p}</option>`).join('');
+                document.getElementById('care-center-name').value = ''; document.getElementById('care-center-address').value = '';
+            });
+
+            carePastorSelect.addEventListener('change', () => {
+                const selected = careCentreOptions.find(o => o.cmdCarePastor === cmdPastorSelect.value && o.carePastor === carePastorSelect.value);
+                document.getElementById('care-center-name').value = selected?.centerName || '';
+                document.getElementById('care-center-address').value = selected?.centerAddress || '';
+            });
+        }
+
+        // --- Digital Check-in & Attendance Logic ---
+        document.getElementById('generate-qr-btn').addEventListener('click', () => {
+            const service = document.getElementById('service-select').value;
+            const qrContainer = document.getElementById('qrcode-container'); qrContainer.innerHTML = '';
+            new QRCode(qrContainer, { text: JSON.stringify({ appId, service, timestamp: Date.now() }), width: 256, height: 256 });
+        });
+
+        function updateCheckinHistory(checkins) {
+            const tableBody = document.getElementById('checkin-history-body'); tableBody.innerHTML = '';
+            checkins.sort((a,b) => new Date(b.checkInTime) - new Date(a.checkInTime)).slice(0, 50).forEach(c => {
+                tableBody.insertAdjacentHTML('beforeend', `<tr><td class="py-2 px-4">${c.memberName || 'Unknown'}</td><td class="py-2 px-4">${c.service}</td><td class="py-2 px-4">${new Date(c.checkInTime).toLocaleString()}</td></tr>`);
+            });
+        }
+        
+        document.getElementById('find-absentees-btn').addEventListener('click', async () => {
+            const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - parseInt(document.getElementById('absence-days').value));
+            const membersSnap = await getDocs(collection(db, `/artifacts/${appId}/public/data/member_profiles`));
+            const attendanceSnap = await getDocs(collection(db, `/artifacts/${appId}/public/data/digital_attendance`));
+            const recentAttendees = new Set(attendanceSnap.docs.filter(d => new Date(d.data().checkInTime) >= cutoff).map(d => d.data().memberId));
+            const absentees = membersSnap.docs.map(d => ({id: d.id, ...d.data()})).filter(m => !recentAttendees.has(m.id));
+            const list = document.getElementById('absentee-list');
+            list.innerHTML = absentees.length > 0 ? absentees.map(a => `<li>${a.fullName} (${a.phone || 'No phone'})</li>`).join('') : '<li>No members found.</li>';
+            document.getElementById('absentee-list-container').classList.remove('hidden');
+        });
+
+        // --- Finance Page Logic ---
+        function updateRecentDonations(donations) {
+            const tableBody = document.getElementById('recent-donations-body'); tableBody.innerHTML = '';
+            donations.sort((a,b) => new Date(b.donationDate) - new Date(a.donationDate)).forEach(d => {
+                tableBody.insertAdjacentHTML('beforeend', `<tr><td class="py-2 px-4">${d.donorName}</td><td class="py-2 px-4">$${d.amount.toFixed(2)}</td><td class="py-2 px-4">${d.campaign}</td><td class="py-2 px-4">${d.donationDate}</td></tr>`);
+            });
+        }
+        document.querySelector('input[name="donation-type"]').addEventListener('change', (e) => {
+            document.getElementById('recurring-frequency').classList.toggle('hidden', e.target.value !== 'Recurring');
+        });
+        document.getElementById('generate-statement-btn').addEventListener('click', async () => {
+            const email = document.getElementById('statement-email').value;
+            const start = document.getElementById('statement-start-date').value;
+            const end = document.getElementById('statement-end-date').value;
+            if (!email || !start || !end) return showModal("Please fill all statement fields.");
+
+            const q = query(collection(db, `/artifacts/${appId}/public/data/donations`), where("donorEmail", "==", email), where("donationDate", ">=", start), where("donationDate", "<=", end));
+            const querySnapshot = await getDocs(q);
+            const statementOutput = document.getElementById('statement-output');
+            let total = 0;
+            let content = `<h4>Statement for ${email}</h4><p>From ${start} to ${end}</p><table class="min-w-full mt-4"><thead><tr class="bg-gray-100"><th class="p-2 text-left">Date</th><th class="p-2 text-left">Campaign</th><th class="p-2 text-right">Amount</th></tr></thead><tbody>`;
+            querySnapshot.forEach(doc => {
+                const d = doc.data();
+                total += d.amount;
+                content += `<tr><td class="p-2">${d.donationDate}</td><td class="p-2">${d.campaign}</td><td class="p-2 text-right">$${d.amount.toFixed(2)}</td></tr>`;
+            });
+            content += `</tbody><tfoot><tr class="font-bold bg-gray-200"><td class="p-2" colspan="2">Total</td><td class="p-2 text-right">$${total.toFixed(2)}</td></tr></tfoot></table>`;
+            statementOutput.innerHTML = content;
+            statementOutput.classList.remove('hidden');
+        });
+
+        // --- Reports & UI Toggling ---
+        function updateRegistersTable(data) {
+            const tableBody = document.getElementById('registers-table-body'); tableBody.innerHTML = '';
+            data.sort((a, b) => new Date(b.careDate) - new Date(a.careDate)).forEach(rec => {
+                const total = (parseInt(rec.maleCount)||0) + (parseInt(rec.femaleCount)||0) + (parseInt(rec.childrenCount)||0);
+                tableBody.insertAdjacentHTML('beforeend', `<tr><td class="py-3 px-4">${rec.cmdCarePastor}</td><td class="py-3 px-4">${rec.carePastor}</td><td class="py-3 px-4">${rec.careCenterName}</td><td class="py-3 px-4">${rec.careDate}</td><td class="py-3 px-4">${total}</td><td class="py-3 px-4">${rec.soulWon}</td></tr>`);
+            });
+        }
+
+        document.getElementById('generate-report-btn').addEventListener('click', async () => {
+            const start = document.getElementById('start_date').value;
+            const end = document.getElementById('end_date').value;
+            const careDocs = (await getDocs(collection(db, `/artifacts/${appId}/public/data/care_centre_records`))).docs;
+            let data = careDocs.map(d => d.data());
+            if (start && end) data = data.filter(r => r.careDate >= start && r.careDate <= end);
+            if (data.length === 0) return showModal("No records found.");
+            const sheetData = data.map(r => ({'CMD Care Pastor':r.cmdCarePastor, 'Care Pastor':r.carePastor, 'Care Centre':r.careCenterName, Date:r.careDate, Male:r.maleCount, Female:r.femaleCount, Children:r.childrenCount, MVP:r.mvpPresent, 'Souls Won':r.soulWon, Offering:r.offeringCash+r.offeringTransfer}));
+            const ws = XLSX.utils.json_to_sheet(sheetData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Report");
+            XLSX.writeFile(wb, "Report.xlsx");
+        });
+
+        // Navigation toggling
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', e => {
+                e.preventDefault();
+                document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+                document.getElementById(e.target.dataset.page).classList.remove('hidden');
+                document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active-link'));
+                e.target.classList.add('active-link');
+            });
+        });
+
+        // Members page toggling
+        const memberSections = { 'show-profiles-btn': 'member-profiles-section', 'show-mvp-btn': 'mvp-records-section' };
+        Object.keys(memberSections).forEach(btnId => document.getElementById(btnId).addEventListener('click', () => {
+            Object.values(memberSections).forEach(secId => document.getElementById(secId).classList.add('hidden'));
+            document.getElementById(memberSections[btnId]).classList.remove('hidden');
+        }));
+        
+        // Tab toggling function
+        const setupTabToggle = (tabSelector, sectionSelector) => {
+             document.querySelectorAll(tabSelector).forEach(tab => tab.addEventListener('click', (e) => {
+                document.querySelectorAll(tabSelector).forEach(t => t.classList.remove('active-tab'));
+                e.target.classList.add('active-tab');
+                document.querySelectorAll(sectionSelector).forEach(s => s.classList.add('hidden'));
+                document.getElementById(e.target.id.replace('-tab', '-section')).classList.remove('hidden');
+            }));
+        };
+
+        setupTabToggle('.attendance-tab', '.attendance-section');
+        setupTabToggle('.finance-tab', '.finance-section');
+
+        // Initialize App
+        window.onload = initializeAppAndAuth;
+    </script>
+</body>
+
+</html>
+
